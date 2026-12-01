@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fastener Inspector · YOLOv11</title>
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter">
+          <path d="M3 8V3h5M20 3h5v5M25 20v5h-5M8 25H3v-5"/>
+          <polygon points="14,7.5 19.6,10.75 19.6,17.25 14,20.5 8.4,17.25 8.4,10.75"/>
+          <circle cx="14" cy="14" r="2.2"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Fastener Inspector</h1>
+        <p class="subtitle">YOLOv11 Hardware Detection &amp; Counting</p>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Input source">
+      <button class="tab-btn active" data-mode="image" role="tab" aria-selected="true">Image</button>
+      <button class="tab-btn" data-mode="webcam" role="tab" aria-selected="false">Webcam</button>
+      <button class="tab-btn" data-mode="video" role="tab" aria-selected="false">Video</button>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Inspection Stage -->
+    <section class="stage-panel">
+      <!-- Image Mode Toolbar -->
+      <div id="controls-image" class="mode-controls">
+        <div id="drop-zone" class="toolbar-row drop-bar">
+          <input id="image-input" type="file" accept="image/*" hidden />
+          <div class="toolbar-left">
+            <button id="browse-image-btn" type="button" class="btn btn-primary">Open Image</button>
+            <button id="random-sample-btn" type="button" class="btn btn-secondary">Load Sample</button>
+            <span class="toolbar-hint">or drag &amp; drop JPG / PNG / WEBP onto the canvas</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Webcam Mode Toolbar -->
+      <div id="controls-webcam" class="mode-controls hidden">
+        <div class="toolbar-row">
+          <div class="toolbar-left">
+            <button id="webcam-toggle-btn" type="button" class="btn btn-primary">Start Camera</button>
+            <span id="webcam-status" class="status-tag">Idle</span>
+            <span id="webcam-fps" class="status-tag mono hidden">0.0 FPS</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Video Mode Toolbar -->
+      <div id="controls-video" class="mode-controls hidden">
+        <div class="toolbar-row">
+          <div class="toolbar-left">
+            <input id="video-input" type="file" accept="video/*" hidden />
+            <button id="browse-video-btn" type="button" class="btn btn-primary">Open Video</button>
+            <button id="video-play-btn" type="button" class="btn btn-secondary" disabled>Play</button>
+            <label class="check-label">
+              <input id="video-detect-toggle" type="checkbox" checked />
+              <span>Run Detection</span>
+            </label>
+            <span id="video-status" class="status-tag">No file</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inspection Canvas Frame -->
+      <div id="viewport-wrapper" class="viewport-wrapper">
+        <div class="viewport-header">
+          <div class="viewport-title-wrap">
+            <span id="status-dot" class="status-dot"></span>
+            <span id="viewport-title" class="viewport-filename">No source loaded</span>
+          </div>
+          <div class="viewport-actions">
+            <label class="check-label">
+              <input id="show-boxes-toggle" type="checkbox" checked />
+              <span>Annotations</span>
+            </label>
+            <button id="download-png-btn" type="button" class="btn btn-ghost" disabled>Save PNG</button>
+            <button id="export-json-btn" type="button" class="btn btn-ghost" disabled>Export JSON</button>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvas-stage">
+          <div id="loading-badge" class="loading-badge hidden">Processing...</div>
+          <div id="empty-placeholder" class="empty-placeholder">
+            <p>Drop an image here, or click <strong>Open Image</strong> / <strong>Load Sample</strong>.</p>
+          </div>
+          <canvas id="output-canvas" class="hidden"></canvas>
+          <video id="webcam-video" autoplay playsinline muted class="hidden"></video>
+          <video id="file-video" playsinline muted class="hidden"></video>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Inspector Panel -->
+    <aside class="sidebar">
+      <div class="panel-box">
+        <div class="panel-head">
+          <h2>Parameters</h2>
+          <button id="reset-params-btn" type="button" class="btn-link">Reset defaults</button>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <label for="conf-slider">Confidence</label>
+            <span id="conf-value" class="mono">0.45</span>
+          </div>
+          <input id="conf-slider" type="range" min="0.10" max="0.95" step="0.05" value="0.45" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <label for="iou-slider">NMS IoU</label>
+            <span id="iou-value" class="mono">0.55</span>
+          </div>
+          <input id="iou-slider" type="range" min="0.10" max="0.95" step="0.05" value="0.55" />
+        </div>
+
+        <div class="check-stack">
+          <label class="check-label">
+            <input id="agnostic-nms-toggle" type="checkbox" checked />
+            <span>Class-agnostic NMS</span>
+          </label>
+          <label class="check-label">
+            <input id="face-guard-toggle" type="checkbox" checked />
+            <span>Filter faces &amp; oversized boxes</span>
+          </label>
+          <div class="check-pair">
+            <label class="check-label">
+              <input id="show-labels-toggle" type="checkbox" checked />
+              <span>Labels</span>
+            </label>
+            <label class="check-label">
+              <input id="show-conf-toggle" type="checkbox" checked />
+              <span>Score %</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-box summary-strip">
+        <div class="summary-cell">
+          <span class="summary-key">Objects</span>
+          <strong id="stat-total" class="summary-val mono">0</strong>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-key">Inference</span>
+          <strong id="stat-latency" class="summary-val mono">—</strong>
+        </div>
+        <div class="summary-cell">
+          <span class="summary-key">Classes</span>
+          <strong id="stat-classes" class="summary-val mono">0</strong>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <div class="panel-head">
+          <h2>Class Counts</h2>
+          <button id="clear-filter-btn" type="button" class="btn-link hidden">Clear filter</button>
+        </div>
+        <div id="class-counts" class="class-counts muted">No detections yet.</div>
+      </div>
+
+      <div class="panel-box detections-panel">
+        <div class="panel-head">
+          <h2>Object List</h2>
+          <span class="muted small">Hover row to highlight</span>
+        </div>
+        <div id="detections-list" class="detections-list muted">Run inference to inspect objects.</div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/app.js?v=5"></script>
+</body>
+</html>
